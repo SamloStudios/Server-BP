@@ -14,6 +14,7 @@ import { modOwner } from './adminCommands/modOwner.js';
 import { owner } from './adminCommands/blockOwner.js';
 import { playerDP } from './adminCommands/playerDP.js';
 import { clearCache, setMission, setMoney, setReputation, setxp } from './adminCommands/modifyPlayerValues.js';
+import { claimCommand } from '../claims/claimCommand.js';
 
 
 // Estructuras de datos
@@ -113,6 +114,7 @@ const commands = {
             '!stats - Ver tus estadísticas completas', // ---
             '!mission <id> - Iniciar una misión manualmente (si, con 2 s)',
             '!clan - Todos los comandos sobre clan',
+            '!claim - Gestionar tus terrenos (crealos con el Martillo de Claims)',
             '!pay <jugador> <cantidad> - Pagar Ringcoins'
         ];
         /*'!prestamo <jugador> <monto> <días> - Prestar Ringcoins',
@@ -276,80 +278,7 @@ const commands = {
     playerdp : playerDP,
     modowner: modOwner,
     clearcache: clearCache,
-    setclaim: (player, args) => {
-        if (!isAdmin(player, 'admin')) {
-            player.sendMessage('§cNo tienes permiso para este comando.');
-            return;
-        }
-        if (args.length < 4) {
-            player.sendMessage('§cUso: !setclaim <jugador> <x> <z>');
-            return;
-        }
-        const targetName = args[1];
-        const x = parseInt(args[2]);
-        const z = parseInt(args[3]);
-        if (isNaN(x) || isNaN(z)) {
-            player.sendMessage('§cCoordenadas inválidas.');
-            return;
-        }
-        const targetData = propertyCache.get(`playerData:${targetName}`) || JSON.parse(world.getDynamicProperty(`playerData:${targetName}`) || '{}');
-        if (!targetData.name) {
-            player.sendMessage(`§cJugador '${targetName}' no encontrado.`);
-            return;
-        }
-        if (targetData.claims >= 2) {
-            player.sendMessage(`§c${targetName} ha alcanzado el límite de claims.`);
-            return;
-        }
-        const dim = 'minecraft:overworld';
-        const chunkX = Math.floor(x / 30);
-        const chunkZ = Math.floor(z / 30);
-        const key = `${dim}:${chunkX}:${chunkZ}`;
-        if (claims.has(key)) {
-            player.sendMessage('§cEsta área ya está reclamada.');
-            return;
-        }
-        claims.set(key, { owner: targetName, trusted: new Set(), dimension: dim, x: chunkX * 30, z: chunkZ * 30 });
-        targetData.claims = (targetData.claims || 0) + 1;
-        savePlayerData({ name: targetName }, targetData);
-        player.sendMessage(`§aTerreno asignado a ${targetName} en ${dim} (X:${chunkX * 30}, Z:${chunkZ * 30}).`);
-        const targetPlayer = world.getAllPlayers().find(p => p.name.toLowerCase() === targetName.toLowerCase());
-        if (targetPlayer) targetPlayer.sendMessage(`§aTe han asignado un terreno en ${dim} (X:${chunkX * 30}, Z:${chunkZ * 30}) por un administrador.`);
-    },
-    delclaim: (player, args) => {
-        if (!isAdmin(player, 'admin')) {
-            player.sendMessage('§cNo tienes permiso para este comando.');
-            return;
-        }
-        if (args.length < 3) {
-            player.sendMessage('§cUso: !delclaim <x> <z>');
-            return;
-        }
-        const x = parseInt(args[1]);
-        const z = parseInt(args[2]);
-        if (isNaN(x) || isNaN(z)) {
-            player.sendMessage('§cCoordenadas inválidas.');
-            return;
-        }
-        const dim = 'minecraft:overworld';
-        const chunkX = Math.floor(x / 30);
-        const chunkZ = Math.floor(z / 30);
-        const key = `${dim}:${chunkX}:${chunkZ}`;
-        if (!claims.has(key)) {
-            player.sendMessage('§cNo hay claim en esta área.');
-            return;
-        }
-        const claim = claims.get(key);
-        const targetData = propertyCache.get(`playerData:${claim.owner}`) || JSON.parse(world.getDynamicProperty(`playerData:${claim.owner}`) || '{}');
-        if (targetData.name) {
-            targetData.claims = Math.max(0, (targetData.claims || 0) - 1);
-            savePlayerData({ name: claim.owner }, targetData);
-            const targetPlayer = world.getAllPlayers().find(p => p.name.toLowerCase() === claim.owner.toLowerCase());
-            if (targetPlayer) targetPlayer.sendMessage(`§cTu claim en ${dim} (X:${chunkX * 30}, Z:${chunkZ * 30}) ha sido eliminado por un administrador.`);
-        }
-        claims.delete(key);
-        player.sendMessage(`§aClaim eliminado en ${dim} (X:${chunkX * 30}, Z:${chunkZ * 30}).`);
-    }
+    claim: claimCommand, // !claim (menu, list, trust, perm, buy, admin...) - see claims/claimCommand.js
 };
 
 
@@ -451,4 +380,4 @@ world.beforeEvents.chatSend.subscribe(event => {
 //             }
 //         }, 90 * 20); // 90 segundos
 //     }
-// }, 20 * 10 * 60); // Cada 10 minutos
+// }, 20 * 10 * 60); // Cada 10 minutos

@@ -18,8 +18,8 @@
         "value": "§cMartillo de Claims"
       },
       "minecraft:custom_components": [
-        "claims:admin_gavel"
+        "claims:gavel"
       ]
     }
   }
-}
+}

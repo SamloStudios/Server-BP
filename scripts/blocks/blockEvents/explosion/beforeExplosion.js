@@ -1,11 +1,19 @@
 import { getChestOwner } from 'utils/ownershipUtils.js'
 import { system, world } from "@minecraft/server";
+import { canExplodeAt } from 'claims/claimProtection.js';
 
 // 1. Protección contra Explosiones
 // Este evento se dispara ANTES de que una explosión modifique los bloques.
 world.beforeEvents.explosion.subscribe(event => {
     // Filtra los bloques impactados para excluir los cofres que tienen dueño.
     const filteredImpactedBlocks = event.getImpactedBlocks().filter(block => {
+        // CLAIMS: blocks inside a claim with explosions = false are protected.
+        try {
+            if (!canExplodeAt(block.location, block.dimension.id)) return false;
+        } catch (err) {
+            return false; // unloaded chunk, keep it safe
+        }
+
         // Solo comprobamos si es un cofre para optimizar.
         try {
             if (block.typeId === "minecraft:chest") {
@@ -23,4 +31,4 @@ world.beforeEvents.explosion.subscribe(event => {
 
     // Actualiza la lista de bloques que serán realmente afectados por la explosión.
     event.setImpactedBlocks(filteredImpactedBlocks);
-});
+});

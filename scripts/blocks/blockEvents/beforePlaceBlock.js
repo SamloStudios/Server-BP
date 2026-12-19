@@ -2,17 +2,19 @@
 // If a player places a block
 import {getChestOwner} from 'utils/ownershipUtils.js';
 import {displayActionBar} from 'utils/displayUtils.js';
-import { ClaimManager } from 'claims/claimManager.js'
-
-const Manager = new ClaimManager();
+import { checkClaimAction } from 'claims/claimProtection.js'
 
 export function beforePlayerPlaceBlock(event){
     const blockName = event.permutationToPlace.type.id;
     const {player, block} = event;
 
-    if (player.getGameMode() == 'Creative') return;
+    // CLAIMS: owner / trusted / admin only. Creative mode does NOT bypass claims anymore.
+    if (!checkClaimAction(player, block.location, block.dimension.id, "place_blocks")) {
+        event.cancel = true;
+        return;
+    }
 
-    if ( Manager.getClaimsAtLocation(block.location, block.dimension.id).length !== 0 ) event.cancel = true; // TODO: Add owner property and permissions recognition
+    if (player.getGameMode() == 'Creative') return;
     
     if (blockName === "minecraft:hopper") {
         // --- TEMPORAL --- //
@@ -49,4 +51,4 @@ export function beforePlayerPlaceBlock(event){
         if (blockWest.typeId === "minecraft:chest") event.cancel = true;
         return;
     }
-}
+}

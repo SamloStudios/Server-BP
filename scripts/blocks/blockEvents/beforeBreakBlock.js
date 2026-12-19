@@ -3,7 +3,7 @@
 import { EquipmentSlot } from "@minecraft/server";
 import {setChestOwner, getChestOwner} from 'utils/ownershipUtils.js'
 import {displayActionBar} from 'utils/displayUtils.js'
-import { ClaimManager } from "../../claims/claimManager.js";
+import { checkClaimAction } from "../../claims/claimProtection.js";
 
 const PurpuriteTierBlocks = [
     "endupdate:cut_purpurite_block",
@@ -20,18 +20,20 @@ const PurpuriteTierBlocks = [
     "endupdate:purpurite_polished_block"
 ];
 
-const Manager = new ClaimManager();
-
 export function beforePlayerBreakBlock(event) {
     const block = event.block;
     const blockName = event.block.typeId;
     const player = event.player;
 
-    if (player.getGameMode() == 'Creative') return;
-
     if (blockName === "christmas:gift_block" || blockName === "christmas:trap_gift_block") return; // TODO: remove after event
 
-    if ( Manager.getClaimsAtLocation(block.location, block.dimension.id).length !== 0 ) event.cancel = true; // TODO: Add owner property and permissions recognition
+    // CLAIMS: owner / trusted / admin only. Creative mode does NOT bypass claims anymore.
+    if (!checkClaimAction(player, block.location, block.dimension.id, "break_blocks")) {
+        event.cancel = true;
+        return;
+    }
+
+    if (player.getGameMode() == 'Creative') return;
 
     if (blockName === 'minecraft:chest') {
         const owner = getChestOwner(block);
@@ -63,4 +65,4 @@ export function beforePlayerBreakBlock(event) {
         displayActionBar(player, `§cNo puedes destruir este bloque con ese pico.`);
         return;
     }
-}
+}

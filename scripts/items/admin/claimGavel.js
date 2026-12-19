@@ -1,196 +1,142 @@
-import { world, system } from "@minecraft/server";
-import { displayActionBar } from "../../utils/displayUtils";
-import { ActionFormData } from "@minecraft/server-ui";
-import { ClaimManager } from "../../claims/claimManager";
+import { system } from "@minecraft/server";
+import { displayActionBar } from "../../utils/displayUtils.js";
+import { claimManager as manager } from "../../claims/claimManager.js";
+import { getSelection, setSelection, clearSelection } from "../../claims/claimSelection.js";
+import {
+    validatePlayerClaim, validateSubclaim, checkClaimLimit, rectOf, areaOfRect, isAdminPlayer
+} from "../../claims/claimActions.js";
+import {
+    openClaimChooser, openPlayerCreateConfirm, openSubclaimConfirm, openAdminCreateForm
+} from "../../claims/claimUI.js";
 
-// All variables outside are shared and persistent while server on
-const Manager = new ClaimManager();
+// =====================================================================
+// CLAIM GAVELS
+//  - claims:gavel        -> normal gavel for players (creates PLAYER claims)
+//  - claims:admin_gavel  -> admin gavel (marker / mission / area / player claims)
+//
+// Flow / Flujo:
+//  * Use on a block that belongs to a claim -> opens that claim's menu.
+//  * Use on free ground -> 1st corner, 2nd corner, 3rd use = confirm.
+//  * Players: sneak + use cancels a selection.
+//  * Admins: sneak + use starts a NEW selection even inside existing claims.
+//
+// Los dos martillos usan componentes distintos (antes ambos usaban admin_gavel).
+// =====================================================================
 
-// { playername : [location1, location2] }
-let playerClaimAttempt = {}
+const lastUse = new Map(); // player.id -> tick (the event can fire twice per click)
 
-const PARTICLE_NAME = "minecraft:basic_flame_particle"; // Particula del borde
-const VIEW_RADIUS = 15; // Radio de visión circular
-const SPACING = 0.5;    // Distancia entre partículas (0.5 = 2 partículas por bloque)
-const COST = 1; // Costo por bloque de claim
+function handleGavelUse(event, adminGavel) {
+    const player = event.source;
+    if (!player || player.typeId !== "minecraft:player") return;
+
+    if (adminGavel && !isAdminPlayer(player)) {
+        displayActionBar(player, "§cSolo los administradores pueden usar este martillo.");
+        return;
+    }
+
+    // Debounce
+    const tick = system.currentTick;
+    if (tick - (lastUse.get(player.id) ?? -100) < 8) return;
+    lastUse.set(player.id, tick);
+
+    if (!manager.isReady()) {
+        player.sendMessage("§7El sistema de claims se está cargando, intenta de nuevo.");
+        return;
+    }
+
+    const block = event.block;
+    const pos = { x: block.location.x, z: block.location.z };
+    const dim = block.dimension.id;
+    let sel = getSelection(player);
+
+    if (sel && sel.dimension !== dim) {
+        player.sendMessage("§cTu selección está en otra dimensión. Usa §f!claim cancel§c para empezar de nuevo.");
+        return;
+    }
+
+    // Players can cancel with sneak + use
+    if (sel && player.isSneaking && !adminGavel) {
+        clearSelection(player);
+        displayActionBar(player, "§7Selección cancelada.");
+        return;
+    }
+
+    // ---------- No selection yet ----------
+    if (!sel) {
+        const claims = manager.getClaimsAtLocation(block.location, dim, { includeMarkers: adminGavel });
+        const forceSelect = adminGavel && player.isSneaking;
+
+        if (claims.length > 0 && !forceSelect) {
+            claims.sort((a, b) => (Number(b.isSubclaim()) - Number(a.isSubclaim())) || (a.getArea() - b.getArea()));
+            openClaimChooser(player, claims);
+            return;
+        }
+
+        if (!adminGavel) {
+            const limit = checkClaimLimit(player);
+            if (!limit.ok) {
+                player.sendMessage(limit.message);
+                return;
+            }
+        }
+
+        setSelection(player, { p1: pos, p2: null, dimension: dim, mode: adminGavel ? "admin" : "claim", parentId: undefined, area: 0 });
+        displayActionBar(player, "§aPrimer punto seleccionado.");
+        return;
+    }
+
+    // ---------- Subclaim mode: first point ----------
+    if (!sel.p1) {
+        const parent = manager.getClaimById(sel.parentId);
+        if (!parent || !parent.containsPoint(pos.x, pos.z)) {
+            displayActionBar(player, "§cEl punto debe estar dentro de tu terreno.");
+            return;
+        }
+        sel.p1 = pos;
+        displayActionBar(player, "§aPrimer punto seleccionado.");
+        return;
+    }
+
+    // ---------- Second point ----------
+    if (!sel.p2) {
+        let result;
+        if (sel.mode === "claim") {
+            result = validatePlayerClaim(player, sel.p1, pos, dim);
+            if (result.ok) sel.area = result.area;
+        } else if (sel.mode === "sub") {
+            const parent = manager.getClaimById(sel.parentId);
+            if (!parent) { clearSelection(player); return; }
+            result = validateSubclaim(player, parent, sel.p1, pos, dim);
+            if (result.ok) sel.area = areaOfRect(result.rect);
+        } else {
+            sel.area = areaOfRect(rectOf(sel.p1, pos));
+            result = { ok: true };
+        }
+
+        if (!result.ok) {
+            player.sendMessage(result.message);
+            return;
+        }
+        sel.p2 = pos;
+        player.sendMessage("§bSegundo punto seleccionado. Usa el martillo otra vez para confirmar.");
+        return;
+    }
+
+    // ---------- Confirm ----------
+    displayActionBar(player, "§eAbriendo menú de confirmación...");
+    if (sel.mode === "claim") openPlayerCreateConfirm(player, sel);
+    else if (sel.mode === "sub") openSubclaimConfirm(player, sel);
+    else openAdminCreateForm(player, sel);
+}
 
 export const ClaimsAdminGavel = {
     onUseOn(event) {
-        const { source: player, block } = event;
-        const location = block.location;
-        const dimensionId = block.dimension.id;
-        /// TODO: Manage claim function
-        const claims = Manager.getClaimsAtLocation(location, dimensionId)
-        if (claims.length !== 0) { 
-            player.sendMessage("Ya hay claims en ese sitio!")
-            return;
-        }
-        
-        /// Create claim logic
-        if (!playerClaimAttempt[player.name]) { // 1st point
-            playerClaimAttempt[player.name] = { 
-                p1: location,
-                p2: null,
-                area: null,
-                dimension: dimensionId
-            };
-
-            displayActionBar(player, "§aPrimer punto seleccionado.");
-
-        } else if (!playerClaimAttempt[player.name].p2) { // 2nd point
-            const data = playerClaimAttempt[player.name];
-            
-            // Verificar que los puntos esten en la misma dimension 
-            if (dimensionId !== data.dimension) return;
-            
-            // Verificar si no hay claims que intersecten con nuestra area
-            const intersecting_claims = Manager.getClaimsInArea(data.p1, location, dimensionId);
-            if (intersecting_claims.length !== 0) {
-                player.sendMessage("Ya hay claims en ese sitio!")
-                return;
-            }
-            
-            const distX = Math.abs(location.x - data.p1.x) + 1;
-            const distZ = Math.abs(location.z - data.p1.z) + 1;
-            data.area = Math.floor(distX * distZ); // Guardar area
-            data.p2 = location; // Guardar punto 2
-            player.sendMessage("§bSegundo punto seleccionado. Visualizando claim...");
-        } else {
-            // Cuadro de diálogo para confirmar
-            displayActionBar(player, "§eAbriendo menú de confirmación...");
-            
-            const data = playerClaimAttempt[player.name];
-            dialogoConfirmacionAdmin(player, data);
-        }
+        handleGavelUse(event, true);
     }
-}
-
+};
 
 export const ClaimsGavel = {
-
-}
-
-// Bucle principal de partículas (Corre cada 2 ticks para ahorrar CPU)
-system.runInterval(() => {
-    for (const playerName in playerClaimAttempt) {
-        const data = playerClaimAttempt[playerName];
-        const player = world.getAllPlayers().find(p => p.name === playerName);
-
-        // Si el jugador se desconecta o no ha puesto puntos, saltar
-        if (!player || !data.p1) continue;
-
-        if (!data.p2) {
-            const playerPos = player.location;
-            const p1 = data.p1;
-            // Usamos Math.floor en playerPos para obtener la coordenada del bloque exacto
-            const p1X = Math.floor(p1.x);
-            const p1Z = Math.floor(p1.z);
-            const p2X = Math.floor(playerPos.x);
-            const p2Z = Math.floor(playerPos.z);
-
-            // Sumamos +1 para incluir ambos bloques (el de inicio y el de fin)
-            const distX = Math.abs(p2X - p1X) + 1;
-            const distZ = Math.abs(p2Z - p1Z) + 1;
-            const dist = Math.floor(Math.sqrt(Math.pow(distX, 2) + Math.pow(distZ, 2)));
-
-            const area = distX * distZ;
-
-            // Mostrar la distancia y el area
-            displayActionBar(player, `§7[Distancia - §a${dist}§7] [Area - §d${area}§7]`);
-            const tmp = { x: p1.x + 0.5, y: playerPos.y + 0.3, z: p1.z + 0.5 }
-
-            // Try-catch por si esta fuera del chunk
-            try { player.dimension.spawnParticle("minecraft:villager_happy", tmp); } catch (error) {}
-
-            continue;
-        }
-
-        const p1 = data.p1;
-        const p2 = data.p2;
-        const dim = player.dimension;
-        const pPos = player.location;
-        const pY = pPos.y + 0.1; // Dibujar ligeramente arriba del suelo
-
-        // Definir límites del rectángulo (Min/Max para manejar cualquier orden de selección)
-        const xMin = Math.min(p1.x, p2.x);
-        const xMax = Math.max(p1.x, p2.x) + 1; // +1 para que incluya el borde del bloque
-        const zMin = Math.min(p1.z, p2.z);
-        const zMax = Math.max(p1.z, p2.z) + 1;
-
-        // Dibujar los 4 bordes usando la lógica de intersección circular
-        // Bordes Norte y Sur (Z constante, X varía)
-        dibujarSegmentoVisible(dim, zMin, xMin, xMax, pPos, pY, "x");
-        dibujarSegmentoVisible(dim, zMax, xMin, xMax, pPos, pY, "x");
-
-        // Bordes Este y Oeste (X constante, Z varía)
-        dibujarSegmentoVisible(dim, xMin, zMin, zMax, pPos, pY, "z");
-        dibujarSegmentoVisible(dim, xMax, zMin, zMax, pPos, pY, "z");
-
-        // Mostrar area total y coste:
-        displayActionBar(player, `§7§g${data.area * COST}$ :minecoin:§7 [Area - §d${data.area}§7]`);
+    onUseOn(event) {
+        handleGavelUse(event, false);
     }
-}, 10);
-
-/**
- * Calcula y dibuja solo la parte de una línea que entra en el círculo del jugador
- */
-function dibujarSegmentoVisible(dimension, coordFija, min, max, playerPos, y, ejeVar) {
-    // Determinar distancia perpendicular a la línea
-    const distPerpendicular = Math.abs(coordFija - (ejeVar === "x" ? playerPos.z : playerPos.x));
-
-    // Si la línea está fuera del radio de visión, no hacer nada
-    if (distPerpendicular > VIEW_RADIUS) return;
-
-    // Pitágoras para hallar la mitad del ancho visible (cateto = sqrt(hip^2 - cat^2))
-    const h = Math.sqrt(Math.pow(VIEW_RADIUS, 2) - Math.pow(distPerpendicular, 2));
-
-    const centroVisible = (ejeVar === "x" ? playerPos.x : playerPos.z);
-    
-    // El segmento teórico visible según el círculo
-    const visibleInicio = centroVisible - h;
-    const visibleFin = centroVisible + h;
-
-    // Recortar el segmento visible para que no exceda los límites reales del claim
-    const finalInicio = Math.max(min, visibleInicio);
-    const finalFin = Math.min(max, visibleFin);
-
-    // Dibujar si hay algo visible
-    if (finalInicio < finalFin) {
-        for (let i = finalInicio; i <= finalFin; i += SPACING) {
-            const spawnPos = (ejeVar === "x") 
-                ? { x: i, y: y, z: coordFija } 
-                : { x: coordFija, y: y, z: i };
-            
-            dimension.spawnParticle(PARTICLE_NAME, spawnPos);
-        }
-    }
-}
-
-function dialogoConfirmacionAdmin(player, data) {
-    const form = new ActionFormData();
-    form.title("Crear claim?");
-    form.body(`Nuevo claim a nombre de: ${player.name}`);
-    form.label(`Costo: §g${data.area * COST}$ :minecoin:`);
-    form.label(`Area: §d${data.area}m :tip_touch_jump:`);
-    form.divider()
-    form.button("Crear claim");
-    form.button("Borrar seleccion");
-    form.show(player).then((response)=> {
-        const res = response.selection ?? null;
-        if (res !== null){
-            switch(res) {
-                case 0:
-                    // Create claim
-                    const newClaim = Manager.createClaim(player.name, data.p1, data.p2, player.dimension.id);
-                    player.sendMessage("§aNuevo claim creado!!")
-                    delete playerClaimAttempt[player.name];
-                    break;
-                case 1:
-                    // Delete selection
-                    delete playerClaimAttempt[player.name];
-                    break;
-            }
-        }
-        return;
-    });
-}
+};

@@ -6,6 +6,11 @@ import "./blocks/blockEventsHandler.js";
 import "./blocks/blockComponentsHandler.js"
 import "./blocks/blockEvents/explosion/beforeExplosion.js"
 
+// CLAIMS --------
+import "./claims/claimManager.js";
+import "./claims/claimProtection.js";
+import "./claims/claimTracker.js";
+
 // ITEMS --------
 import "./items/securityComponents.js";
 import "./items/drinksComponents.js"
@@ -20,4 +25,4 @@ import "./bot/missions/missions.js";
 // Evento
 // import "./kaboom.js"
 import "./npc/scriptEvents.js"
-import "./welcome.js"
+import "./welcome.js"

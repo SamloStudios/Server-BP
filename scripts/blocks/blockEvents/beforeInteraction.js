@@ -3,6 +3,7 @@
 import {setChestOwner, getChestOwner, getPlayerHeldItem} from 'utils/ownershipUtils.js'
 import {displayActionBar} from 'utils/displayUtils.js'
 import { system } from '@minecraft/server';
+import { checkClaimAction, getBlockInteractionPermission, isPlacingItem, isGavelItem } from 'claims/claimProtection.js';
 
 
 // Usamos un Map para cada jugador.
@@ -18,6 +19,18 @@ export function beforePlayerInteraction(event) {
     const player = event.player;
     const block = event.block;
     const blockName = block.typeId;
+
+    // CLAIMS: check what this interaction would do. The gavels are always allowed
+    // so owners can open the menu of a claim even over a chest or a door.
+    const heldTypeId = event.itemStack?.typeId;
+    if (!isGavelItem(heldTypeId)) {
+        const needed = getBlockInteractionPermission(blockName)
+            ?? (isPlacingItem(heldTypeId) ? 'place_blocks' : undefined);
+        if (needed && !checkClaimAction(player, block.location, block.dimension.id, needed)) {
+            event.cancel = true;
+            return;
+        }
+    }
     
     if (blockName === 'minecraft:command_block') {
         // Send a random message to the player
@@ -93,4 +106,4 @@ function checkCooldown(event){
     // Actualiza el último tick de interacción para este jugador
     lastInteractionTick.set(playerName, currentPlayerTick);
     return true;
-}
+}

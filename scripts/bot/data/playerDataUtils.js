@@ -172,15 +172,23 @@ export function addPlayerXp(player, amount, reason) {
 
 export function modifyReputation(player, amount) {
     const data = getPlayerData(player);
+    const oldRank = getRank(player);
+    const oldRep = getReputation(player);
+
     data.reputation = Math.max(-3, Math.min(3, data.reputation + amount));
     savePlayerData(player, data);
+
     const rep = getReputation(player);
-    player.sendMessage(`§6Tu reputación ahora es: ${rep.color}${rep.name}`);
-    const rank = getRank(player);
-    const expectedRank = RANKS.find(r => r.level <= data.level && r.requirements(data));
-    if (expectedRank !== rank) {
-        data.xp = Math.max(0, data.xp - 50);
-        player.sendMessage(`§cTu rango ha sido ajustado a ${expectedRank.color}${expectedRank.name} debido a tu reputación.`);
+    if (rep.level !== oldRep.level) {
+        player.sendMessage(`§6Tu reputación ahora es: ${rep.color}${rep.name}`);
+    }
+
+    // The rank is computed live from level + requirements (see getRank), so we only
+    // need to tell the player if the reputation change cost them their rank.
+    // El rango se calcula en vivo (getRank); solo avisamos si se perdio el rango.
+    const newRank = getRank(player);
+    if (newRank.level < oldRank.level) {
+        player.sendMessage(`§cTu rango ha bajado a ${newRank.color}${newRank.name}§c debido a tu reputación.`);
     }
 }
 
@@ -200,4 +208,4 @@ export function modificarDinero(player, cantidad) {
     savePlayerData(player, data);
     player.sendMessage(`§6Tu saldo ha cambiado en ${cantidad}. Saldo actual: §e${data.balance} Ringcoins`);
     if (cantidad > 0) updateMissionProgress(player, 'trade', cantidad);
-}
+}
