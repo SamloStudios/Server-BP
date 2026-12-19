@@ -13,7 +13,7 @@ export function setChestOwner(chest, ownerName) {
         case 'minecraft:nether':
             dimension = 'n';
             break;
-        case 'minecraft:end':
+        case 'minecraft:the_end':
             dimension = 'e';
             break;
     }
@@ -32,7 +32,7 @@ export function getChestOwner(chest) {
         case 'minecraft:nether':
             dimension = 'n';
             break;
-        case 'minecraft:end':
+        case 'minecraft:the_end':
             dimension = 'e';
             break;
     }

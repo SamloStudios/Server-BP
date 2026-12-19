@@ -7,11 +7,13 @@ function giveItems(player, itemData) {
     if (!player || !itemData) return;
     try {
         itemData.forEach(item => {
-            const itemStack = new world.ItemStack(item.v, item.c ?? 1);
+            const itemStack = new ItemStack(item.v, item.c ?? 1);
             if (item.n) itemStack.nameTag = item.n;
             if (item.l) itemStack.setLore([item.l]);
             player.getComponent("inventory").container.addItem(itemStack);
         });
+
+        // There should be a fallback in case the inventory is full, make it spawn the item
     } catch (e) {
         console.warn(`Error giving item to player ${player.name}: ${e}`);
     }
