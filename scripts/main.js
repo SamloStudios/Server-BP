@@ -1,3 +1,6 @@
+// THIS IS THE STARTING POINT OF ALL SCRIPT EXECUTION
+// ANYTHING THAT IS NOT IMPORTED HERE OR FROM ITS CHILDS DOES NOT EXECUTE EVER
+
 // BLOCK EVENTS --------
 import "./blocks/blockEventsHandler.js";
 import "./blocks/blockComponentsHandler.js"
