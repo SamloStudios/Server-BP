@@ -9,6 +9,7 @@ import { addPlayerXp, savePlayerData, getPlayerData, modificarDinero, addDinero 
 import { sendRankedChat } from './data/playerDataUtils.js';
 import { rango } from './commands/rango.js';
 import { mission, updateMissionProgress } from './missions/missions.js';
+import { recompensas } from './missions/rewards.js';
 import { worldDP } from './adminCommands/worldDP.js';
 import { modOwner } from './adminCommands/modOwner.js';
 import { owner } from './adminCommands/blockOwner.js';
@@ -112,7 +113,8 @@ const commands = {
             '!delwarp <nombre> - Eliminar un warp', // ---
             '!rango - Ver tu rango y reputación',
             '!stats - Ver tus estadísticas completas', // ---
-            '!mission <id> - Iniciar una misión manualmente (si, con 2 s)',
+            '!mission - Ver tu misión activa y las disponibles (!mission <id> para elegir, !mission abandonar)',
+            '!recompensas - Ver y reclamar recompensas pendientes',
             '!clan - Todos los comandos sobre clan',
             '!claim - Gestionar tus terrenos (crealos con el Martillo de Claims)',
             '!pay <jugador> <cantidad> - Pagar Ringcoins'
@@ -169,6 +171,7 @@ const commands = {
         stats(player)
     },
     mission: mission,
+    recompensas: recompensas,
     clan: clan,
     // claim: (player) => {
     //     const data = getPlayerData(player);

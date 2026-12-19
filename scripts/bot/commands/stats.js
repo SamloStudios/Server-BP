@@ -65,26 +65,8 @@ world.afterEvents.playerPlaceBlock.subscribe(event => {
     // updateMissionProgress(player, 'place', 1);
 });
 
-world.afterEvents.entityHurt.subscribe(event => {
-    if (event.damageSource.damagingEntity?.typeId === 'minecraft:player' && event.hurtEntity.isDead) {
-        const player = event.damageSource.damagingEntity;
-        if (event.hurtEntity.typeId === 'minecraft:player') {
-            const data = getPlayerData(player);
-            data.kills = (data.kills || 0) + 1;
-            savePlayerData(player, data);
-            updateMissionProgress(player, 'killPlayer', 1);
-        } else {
-            updateMissionProgress(player, 'killMob', 1);
-            if (event.hurtEntity.typeId === 'minecraft:wither' || event.hurtEntity.typeId === 'minecraft:ender_dragon') {
-                updateMissionProgress(player, 'killBoss', 1);
-                const data = getPlayerData(player);
-                data.events = (data.events || 0) + 1;
-                savePlayerData(player, data);
-            }
-        }
-        addPlayerXp(player, 5, 'derrotar un enemigo');
-    }
-});
+// Kills (kills / events counters, xp and mission progress) are handled in bot/missions/missions.js
+// Las muertes se manejan en bot/missions/missions.js (aqui antes faltaba un import y daba error).
 
 // world.afterEvents.itemUse.subscribe(event => {
     // if (event.itemStack.typeId.includes('cooked_')) {
@@ -95,4 +77,4 @@ world.afterEvents.entityHurt.subscribe(event => {
     //     addPlayerXp(player, 3, 'cocinar un alimento');
         // updateMissionProgress(player, 'cook', 1);
     // }
-// });
+// });

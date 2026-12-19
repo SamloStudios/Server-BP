@@ -4,18 +4,26 @@ import { updateMissionProgress } from "../missions/missions";
 export const propertyCache = new Map();
 
 // Definición de rangos y reputación
+// NOTE: reputation is clamped to -3..3 (see REPUTATION_LEVELS). The old requirements asked for
+// reputation 4, 5 and 6 (Conde -> Rey), which was IMPOSSIBLE, so nobody could rank up past Barón.
+// They are now scaled into the reachable range (0..3).
+// NOTA: la reputacion esta limitada a -3..3. Los requisitos antiguos pedian 4, 5 y 6 (imposible).
 export const RANKS = [
     { level: 0, name: "Plebeyo", color: "§7", requirements: () => true },
     { level: 10, name: "Burgués", color: "§a", requirements: (data) => data.misiones >= 2 && data.balance >= 100 && data.reputation >= 0 },
     { level: 25, name: "Noble", color: "§b", requirements: (data) => data.misiones >= 5 && data.balance >= 300 && data.reputation >= 0 },
-    { level: 50, name: "Caballero", color: "§3", requirements: (data) => data.misiones >= 15 && data.reputation >= 2 && data.balance >= 700 },
-    { level: 90, name: "Barón", color: "§9", requirements: (data) => data.misiones >= 25 && data.claims >= 1 && data.balance >= 1500 && data.reputation >= 3 },
-    { level: 150, name: "Conde", color: "§5", requirements: (data) => data.misiones >= 40 && data.reputation >= 4 && data.balance >= 2500 },
-    { level: 220, name: "Duque", color: "§6", requirements: (data) => data.misiones >= 60 && data.clan && data.balance >= 5000 && data.reputation >= 5 },
-    { level: 300, name: "Príncipe", color: "§c", requirements: (data) => data.misiones >= 90 && data.events >= 1 && data.balance >= 8000 && data.reputation >= 6 },
-    { level: 500, name: "Rey", color: "§4", requirements: (data) => data.misiones >= 120 && data.balance >= 15000 && data.events >= 3 && data.reputation >= 6 },
+    { level: 50, name: "Caballero", color: "§3", requirements: (data) => data.misiones >= 15 && data.reputation >= 1 && data.balance >= 700 },
+    { level: 90, name: "Barón", color: "§9", requirements: (data) => data.misiones >= 25 && data.claims >= 1 && data.balance >= 1500 && data.reputation >= 1 },
+    { level: 150, name: "Conde", color: "§5", requirements: (data) => data.misiones >= 40 && data.reputation >= 2 && data.balance >= 2500 },
+    { level: 220, name: "Duque", color: "§6", requirements: (data) => data.misiones >= 60 && data.clan && data.balance >= 5000 && data.reputation >= 2 },
+    { level: 300, name: "Príncipe", color: "§c", requirements: (data) => data.misiones >= 90 && data.events >= 1 && data.balance >= 8000 && data.reputation >= 3 },
+    { level: 500, name: "Rey", color: "§4", requirements: (data) => data.misiones >= 120 && data.balance >= 15000 && data.events >= 3 && data.reputation >= 3 },
     { level: 640, name: "Emperador", color: "§4", requirements: (data) => data.admin }
 ];
+
+// Reputation rewards / Recompensas de reputacion
+export const REP_MISSIONS_PER_POINT = 5; // +1 reputation every N completed missions / +1 cada N misiones
+export const REP_PLAYER_KILL_PENALTY = -1;
 
 export const REPUTATION_LEVELS = [
     { level: -3, name: "Forajido", color: "§4" },
@@ -66,7 +74,10 @@ export function getPlayerData(player) {
 
         propertyCache.set(key, playerData);
     }
-    return propertyCache.get(key);
+    const cached = propertyCache.get(key);
+    // Keep 'admin' in sync with the tag (it used to be frozen at first login)
+    if (typeof player.hasTag === 'function') cached.admin = player.hasTag('admin');
+    return cached;
 }
 
 ///
@@ -136,10 +147,39 @@ export function sendRankedChat(player, message) {
     world.sendMessage(`${formatPlayerName(player)}: §f${message}`);
 }
 
+// ---- Rank announcements ----
+// Rank is computed live (level + requirements). We remember the last rank a player was
+// told about, so promotions are announced exactly once, no matter which system caused them
+// (xp, missions, money, reputation...).
+// El rango se calcula en vivo. Recordamos el ultimo rango anunciado para avisar una sola vez.
+const announcedRank = new Map(); // player.name -> rank level
+
+export function announceRank(player) {
+    const rank = getRank(player);
+    const previous = announcedRank.get(player.name);
+    announcedRank.set(player.name, rank.level);
+    if (previous === undefined || rank.level <= previous) return;
+
+    system.run(() => {
+        try {
+            player.runCommand("summon fireworks_rocket");
+            player.runCommand(`playsound random.levelup @s`);
+        } catch (e) { /* player left */ }
+    });
+    world.sendMessage(`§b¡${player.name} ha alcanzado el rango ${rank.color}${rank.name}§r!`);
+    player.sendMessage(`§b¡Felicidades! Has alcanzado el rango ${rank.color}${rank.name}§r`);
+}
+
+world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+    if (initialSpawn) announcedRank.set(player.name, getRank(player).level); // silent baseline
+});
+world.afterEvents.playerLeave.subscribe(({ playerName }) => announcedRank.delete(playerName));
+
 export function addPlayerXp(player, amount, reason) {
     const data = getPlayerData(player);
-    const oldRank = getRank(player);
     const oldLevel = data.level;
+    const oldRank = getRank(player);
+    if (!announcedRank.has(player.name)) announcedRank.set(player.name, oldRank.level);
     data.xp += amount;
     // Mensaje de recompensa
     if (reason) player.sendMessage(`§aGanaste §d${amount}xp §apor ${reason}`)
@@ -148,25 +188,15 @@ export function addPlayerXp(player, amount, reason) {
     const newLevel = getLevelFromXP(data.xp);
     if (newLevel > data.level) {
         data.level = newLevel;
-        
-        for (let i = oldLevel; i < newLevel; i++) { // Aumentar monedas 
+
+        for (let i = oldLevel; i < newLevel; i++) { // Aumentar monedas
             data.balance += (i+1) * 10; // Gana monedas al subir de nivel
             player.sendMessage(`§a¡Has ganado ${(i+1) * 10} monedas por subir de nivel!`);
-            // player.sendMessage(`§a¡Has subido al nivel ${i+1}!`);
             world.sendMessage(`§b¡${oldRank.color}${player.name}§b ha subido al nivel ${i+1}!`);
-        }
-
-        const newRank = getRank(player);
-        if (newRank !== oldRank) {
-            system.run(()=> {
-                player.runCommand("summon fireworks_rocket");
-                player.runCommand(`playsound random.levelup @s`);
-            })
-            world.sendMessage(`§b¡${oldRank.color}${player.name} ha alcanzado el rango ${newRank.color}${newRank.name}§r!`);
-            player.sendMessage(`§b¡Felicidades! Has alcanzado el rango ${newRank.color}${newRank.name}§r`);
         }
     }
     savePlayerData(player, data);
+    announceRank(player);
 }
 
 
@@ -190,22 +220,26 @@ export function modifyReputation(player, amount) {
     if (newRank.level < oldRank.level) {
         player.sendMessage(`§cTu rango ha bajado a ${newRank.color}${newRank.name}§c debido a tu reputación.`);
     }
+    announceRank(player);
 }
 
 export function getDinero(player) {
-    return getPlayerData(player).balance || 200;
+    return getPlayerData(player).balance ?? 0; // was "|| 200": a balance of 0 showed 200
 }
 
 export function addDinero(player, cantidad) {
     const data = getPlayerData(player);
-    data.balance = data.balance ? data.balance + cantidad : cantidad;
+    data.balance = (data.balance ?? 0) + cantidad;
     savePlayerData(player, data);
+    announceRank(player);
 }
 
 export function modificarDinero(player, cantidad) {
     const data = getPlayerData(player);
-    data.balance = Math.max(0, (data.balance || 200) + cantidad);
+    // was "(data.balance || 200)": spending with 0 coins GAVE you 200
+    data.balance = Math.max(0, (data.balance ?? 0) + cantidad);
     savePlayerData(player, data);
     player.sendMessage(`§6Tu saldo ha cambiado en ${cantidad}. Saldo actual: §e${data.balance} Ringcoins`);
     if (cantidad > 0) updateMissionProgress(player, 'trade', cantidad);
-}
+    announceRank(player);
+}

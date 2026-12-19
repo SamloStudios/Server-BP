@@ -1,6 +1,6 @@
 import { world } from "@minecraft/server";
 import { isAdmin } from "../botUtils";
-import { getPlayerData, getRank, savePlayerData, getLevelFromXP, propertyCache } from "../data/playerDataUtils";
+import { getPlayerData, getRank, savePlayerData, getLevelFromXP, propertyCache, announceRank } from "../data/playerDataUtils";
 
 export function setxp(player, args) {
     if (!isAdmin(player, 'admin')) {
@@ -81,17 +81,16 @@ export function setReputation(player, args) {
     }
 
     const targetData = getPlayerData(targetPlayer);
+    const oldRank = getRank(targetPlayer);
     targetData.reputation = level;
     savePlayerData({ name: targetPlayer.name }, targetData);
     player.sendMessage(`§aReputación de ${targetName} establecida a ${level}.`);
     targetPlayer.sendMessage(`§aTu reputación ha sido establecida a ${level} por un administrador.`);
-    const rank = getRank(targetPlayer);
-    const expectedRank = getRank(targetPlayer);
-    if (expectedRank !== rank) {
-        targetData.xp = Math.max(0, targetData.xp - 50);
-        savePlayerData(targetPlayer, targetData);
-        targetPlayer.sendMessage(`§cTu rango ha sido ajustado a ${expectedRank.color}${expectedRank.name} debido a tu reputación.`);
+    const newRank = getRank(targetPlayer);
+    if (newRank.level < oldRank.level) {
+        targetPlayer.sendMessage(`§cTu rango ha bajado a ${newRank.color}${newRank.name}§c debido a tu reputación.`);
     }
+    announceRank(targetPlayer);
 }
 
 export function setMission(player, args) {
@@ -100,7 +99,7 @@ export function setMission(player, args) {
         return;
     }
     if (args.length < 3) {
-        player.sendMessage('§cUso: !setrep <jugador> <nivel>');
+        player.sendMessage('§cUso: !setmissions <jugador> <cantidad>');
         return;
     }
     const targetName = args[1];
@@ -127,5 +126,6 @@ function getPlayerByName(name) {
 }
 
 export function clearCache () {
-    propertyCache = new Map();
-}
+    // propertyCache is an imported const: re-assigning it threw a TypeError
+    propertyCache.clear();
+}

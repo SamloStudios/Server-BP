@@ -1,7 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { claimManager as manager } from "./claimManager.js";
 import { displayActionBar } from "../utils/displayUtils.js";
-import { modifyReputation } from "../bot/data/playerDataUtils.js";
+import { modifyReputation, REP_PLAYER_KILL_PENALTY } from "../bot/data/playerDataUtils.js";
 import {
     CONTAINER_PATTERNS, CONTAINER_EXCLUDE, INTERACT_PATTERNS, MAGIC_BLOCKS,
     PLACE_ITEM_PATTERNS, PROTECTED_ENTITIES, SERVER_OWNER
@@ -176,7 +176,7 @@ world.afterEvents.entityDie.subscribe((event) => {
     if (claim && claim.getPermission("kill_players")) return;
 
     killer.sendMessage("§cHas asesinado a otro jugador. Tu reputación baja.");
-    modifyReputation(killer, -1);
+    modifyReputation(killer, REP_PLAYER_KILL_PENALTY);
 });
 
 // =====================================================================
