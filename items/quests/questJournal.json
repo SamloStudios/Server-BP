@@ -1,0 +1,21 @@
+{
+  "format_version": "1.21.80",
+  "minecraft:item": {
+    "description": {
+      "identifier": "quests:journal",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:max_stack_size": 1,
+      "minecraft:icon": "book_normal",
+      "minecraft:display_name": {
+        "value": "§6Diario de Misiones"
+      },
+      "minecraft:custom_components": [
+        "quests:journal"
+      ]
+    }
+  }
+}

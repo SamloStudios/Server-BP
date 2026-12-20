@@ -11,6 +11,9 @@ import "./claims/claimManager.js";
 import "./claims/claimProtection.js";
 import "./claims/claimTracker.js";
 
+// QUESTS --------
+import "./quests/questBoot.js";
+
 // ITEMS --------
 import "./items/securityComponents.js";
 import "./items/drinksComponents.js"

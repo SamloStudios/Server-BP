@@ -17,7 +17,7 @@ import { addDinero, addPlayerXp } from "../data/playerDataUtils.js";
  * Give items to a player. What does not fit in the inventory is dropped at their feet.
  * Lo que no cabe en el inventario se tira a los pies del jugador.
  */
-function giveItems(player, itemData) {
+export function giveItems(player, itemData) {
     if (!player || !itemData) return;
     const container = player.getComponent("minecraft:inventory")?.container;
     for (const item of itemData) {

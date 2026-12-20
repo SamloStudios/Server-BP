@@ -10,6 +10,7 @@ import { sendRankedChat } from './data/playerDataUtils.js';
 import { rango } from './commands/rango.js';
 import { mission, updateMissionProgress } from './missions/missions.js';
 import { recompensas } from './missions/rewards.js';
+import { questCommand } from '../quests/questCommand.js';
 import { worldDP } from './adminCommands/worldDP.js';
 import { modOwner } from './adminCommands/modOwner.js';
 import { owner } from './adminCommands/blockOwner.js';
@@ -115,6 +116,7 @@ const commands = {
             '!stats - Ver tus estadísticas completas', // ---
             '!mission - Ver tu misión activa y las disponibles (!mission <id> para elegir, !mission abandonar)',
             '!recompensas - Ver y reclamar recompensas pendientes',
+            '!quest - Diario de misiones (!quest help para más)',
             '!clan - Todos los comandos sobre clan',
             '!claim - Gestionar tus terrenos (crealos con el Martillo de Claims)',
             '!pay <jugador> <cantidad> - Pagar Ringcoins'
@@ -172,6 +174,8 @@ const commands = {
     },
     mission: mission,
     recompensas: recompensas,
+    quest: questCommand, // !quest (journal, track, abandon, admin...) - see quests/questCommand.js
+    quests: questCommand,
     clan: clan,
     // claim: (player) => {
     //     const data = getPlayerData(player);

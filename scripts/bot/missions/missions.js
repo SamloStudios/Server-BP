@@ -31,7 +31,6 @@ export const missions = [
     { id: 1, description: "Minar 200 bloques", type: "mine", target: 200, rewardXP: 50, rewardGold: 25, minRank: "Plebeyo" },
     { id: 2, description: "Derrotar 25 mobs", type: "killMob", target: 25, rewardXP: 75, rewardGold: 30, minRank: "Plebeyo" },
     { id: 3, description: "Caminar 5000 bloques", type: "move", target: 5000, rewardXP: 60, rewardGold: 30, minRank: "Burgués" },
-    // Was "Cocinar 50 alimentos": the API has no event for taking food out of a furnace, so it is now "eat".
     { id: 4, description: "Comer 30 alimentos", type: "eat", target: 30, rewardXP: 40, rewardGold: 20, minRank: "Burgués" },
     { id: 5, description: "Minar 50 bloques de mineral (carbón, hierro, etc.)", type: "mineOre", target: 50, rewardXP: 100, rewardGold: 50, minRank: "Noble",
         rewardItems: [{ v: "minecraft:iron_ingot", c: 8 }] },

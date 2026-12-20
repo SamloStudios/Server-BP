@@ -2,6 +2,7 @@ import { world, system } from "@minecraft/server";
 import { claimManager as manager } from "./claimManager.js";
 import { rectOf, areaOfRect, costOfArea } from "./claimActions.js";
 import { COST_PER_BLOCK } from "./claimConfig.js";
+import { flashActionBar } from "../utils/hud.js";
 
 // =====================================================================
 // SELECTION STATE + BORDER PARTICLES
@@ -60,10 +61,11 @@ system.runInterval(() => {
                 const dx = Math.abs(Math.floor(pPos.x) - sel.p1.x) + 1;
                 const dz = Math.abs(Math.floor(pPos.z) - sel.p1.z) + 1;
                 const area = dx * dz;
-                player.onScreenDisplay.setActionBar(
+                flashActionBar(player,
                     sel.mode === "claim"
                         ? `§7[Distancia - §a${Math.floor(Math.sqrt(dx * dx + dz * dz))}§7] [Área - §d${area}§7] [Costo - §g${area * COST_PER_BLOCK}$§7]`
-                        : `§7[Área - §d${area}§7]`
+                        : `§7[Área - §d${area}§7]`,
+                    12
                 );
                 try { dim.spawnParticle(PARTICLE_POINT, { x: sel.p1.x + 0.5, y: pPos.y + 0.3, z: sel.p1.z + 0.5 }); } catch (e) { }
                 // live preview rectangle between point 1 and the player
@@ -73,7 +75,7 @@ system.runInterval(() => {
                 const label = sel.mode === "claim"
                     ? `§g${costOfArea(sel.area)}$ :minecoin:§7 [Área - §d${sel.area}§7] §eUsa el martillo otra vez para confirmar`
                     : `§7[Área - §d${sel.area}§7] §eUsa el martillo otra vez para confirmar`;
-                player.onScreenDisplay.setActionBar(label);
+                flashActionBar(player, label, 12);
             }
         }
 
