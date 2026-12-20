@@ -122,3 +122,13 @@ export const PROTECTED_ENTITIES = [
     "minecraft:armor_stand", "minecraft:item_frame", "minecraft:glow_item_frame",
     "minecraft:chest_minecart", "minecraft:hopper_minecart",
 ];
+
+// Entities that can be DESTROYED by hitting them but have no health component, so
+// beforeEvents.entityHurt never fires for them. claimEntityGuard.js restores them
+// when an unauthorized player breaks one. (Everything in PROTECTED_ENTITIES is included.)
+// Entidades que se destruyen de un golpe y no tienen vida: entityHurt no las ve.
+export const BREAKABLE_ENTITIES = [
+    ...PROTECTED_ENTITIES,
+    "minecraft:minecart", "minecraft:tnt_minecart", "minecraft:command_block_minecart",
+    "minecraft:boat", "minecraft:chest_boat", "minecraft:painting",
+];

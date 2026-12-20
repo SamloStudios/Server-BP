@@ -1,6 +1,7 @@
 import { world, system } from "@minecraft/server";
 import { claimManager as manager } from "./claimManager.js";
 import { TYPE_INFO, SERVER_OWNER } from "./claimConfig.js";
+import { flashActionBar } from "../utils/hud.js";
 
 // =====================================================================
 // ENTER / LEAVE MESSAGES
@@ -89,9 +90,9 @@ system.runInterval(() => {
         const newId = claim?.getId();
         if (newId !== st.claimId) {
             if (claim) {
-                player.onScreenDisplay.setActionBar(`§7Entrando a: ${claimLabel(claim)}`);
+                flashActionBar(player, `§7Entrando a: ${claimLabel(claim)}`, 40);
             } else if (st.claimId !== undefined) {
-                player.onScreenDisplay.setActionBar(`§7Saliendo de: ${st.claimLabel}`);
+                flashActionBar(player, `§7Saliendo de: ${st.claimLabel}`, 40);
             }
             st.claimId = newId;
             st.claimLabel = claim ? claimLabel(claim) : "";

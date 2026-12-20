@@ -294,12 +294,26 @@ function getClan(player) {
     return data.clan;
 }
 
-world.afterEvents.entityHurt.subscribe((event) => {
-    if (!(event.hurtEntity instanceof Player) || !(event.damageSource.damagingEntity instanceof Player)) return;
-    
-    if (getClan(event.hurtEntity) === getClan(event.damageSource.damagingEntity)) {
+// Friendly fire: members of the SAME clan can't hurt each other.
+// Players without a clan (null) must never count as "same clan".
+function sameClan(a, b) {
+    const ca = getClan(a);
+    return !!ca && ca === getClan(b);
+}
+
+if (world.beforeEvents.entityHurt) {
+    world.beforeEvents.entityHurt.subscribe((event) => {
+        const attacker = event.damageSource.damagingEntity;
+        if (!(event.hurtEntity instanceof Player) || !(attacker instanceof Player)) return;
+        if (attacker.id !== event.hurtEntity.id && sameClan(event.hurtEntity, attacker)) event.cancel = true;
+    });
+} else {
+    world.afterEvents.entityHurt.subscribe((event) => {
+        const attacker = event.damageSource.damagingEntity;
+        if (!(event.hurtEntity instanceof Player) || !(attacker instanceof Player)) return;
+        if (attacker.id === event.hurtEntity.id || !sameClan(event.hurtEntity, attacker)) return;
         const hurt = event.hurtEntity.getComponent("health");
-        hurt.setCurrentValue(hurt.currentValue + event.damage);
+        hurt.setCurrentValue(Math.min(hurt.effectiveMax, hurt.currentValue + event.damage));
         event.hurtEntity.extinguishFire(true);
-    }
-});
+    });
+}

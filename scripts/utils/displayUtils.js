@@ -1,9 +1,9 @@
-import { system } from "@minecraft/server";
+import { flashActionBar } from "./hud.js";
 
+// Goes through the HUD manager so claims / missions / quests don't overwrite each other.
+// Pasa por el HUD manager para que claims / misiones / quests no se pisen.
 export function displayActionBar(_player, _string) {
-    system.run(() => {
-        _player.onScreenDisplay.setActionBar(_string);
-    });
+    flashActionBar(_player, _string);
 }
 
 export function formatCountdown(ms) {
@@ -24,4 +24,4 @@ export function formatCountdown(ms) {
 
     // Si falta menos de un día, mostramos el clásico HH:MM:SS
     return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
-}
+}
