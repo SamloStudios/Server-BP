@@ -9,6 +9,7 @@ import "./blocks/blockEvents/explosion/beforeExplosion.js"
 // CLAIMS --------
 import "./claims/claimManager.js";
 import "./claims/claimProtection.js";
+import "./claims/claimEntityGuard.js";
 import "./claims/claimTracker.js";
 
 // QUESTS --------
