@@ -2,4 +2,5 @@
 import "./definitions/index.js";
 import "./questTriggers.js";
 import "./questNpc.js";
+import "./world/gates.js";
 import "./questComponents.js";

@@ -9,7 +9,7 @@ import { getQuest } from "./questRegistry.js";
 //
 //  quest:state = { a: { <questId>: { v, s, x?, d?:[leafIds], c?:{taskId:n}, r?:1 } }, t?: "<tracked>", f?: ["flag"], h?: 1 }
 //     v = definition version, s = started (minutes), x = expires (minutes), d = completed leaf ids,
-//     c = counters of tasks in progress, r = ready to turn in, t = tracked quest, f = flags, h = hud hidden
+//     c = counters of tasks in progress, u = { taskId: [pointIds already used] }, r = ready to turn in, t = tracked quest, f = flags, h = hud hidden
 //  quest:done  = { <questId>: [timesDone, lastDoneMinute, timesFailed, skipped(0|1)] }
 //
 // Pending / Active are NOT stored: they are computed from the definition tree + `d`.
@@ -93,6 +93,7 @@ function compactState(state) {
         if (q.x) c.x = q.x;
         if (q.d && q.d.length) c.d = q.d;
         if (q.c && Object.keys(q.c).length) c.c = q.c;
+        if (q.u && Object.keys(q.u).length) c.u = q.u;
         if (q.r) c.r = 1;
         out.a[id] = c;
     }

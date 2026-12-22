@@ -6,7 +6,7 @@ import { TASK_TYPES, pollTask, matchesFilters, consumeItems, parseDate } from ".
 import { runActions } from "./questActions.js";
 import { getSession, saveSession, markDirty, markDoneDirty } from "./questState.js";
 import { getPlayerData, getRank, RANKS, modifyReputation } from "../bot/data/playerDataUtils.js";
-import { addReward } from "../bot/missions/rewards.js";
+import { addReward, giveItems } from "../bot/missions/rewards.js";
 import { flashActionBar, setPersistent } from "../utils/hud.js";
 
 // =====================================================================
@@ -269,6 +269,7 @@ function advance(player, session, qid, addIds, { initial = false } = {}) {
     for (const id of addIds) {
         if (!q.d.includes(id)) q.d.push(id);
         if (q.c) delete q.c[id];
+        if (q.u) delete q.u[id];
     }
 
     // 1) Compute every step (event nodes complete themselves as soon as they become active)
@@ -463,7 +464,7 @@ function addProgress(player, session, qid, node, amount, absolute = false) {
 }
 
 function canProgress(player, trigger) {
-    if (!trigger.startsWith("block.") && !trigger.startsWith("entity.")) return true;
+    if (!trigger.startsWith("block.") && !trigger.startsWith("entity.") && !trigger.startsWith("point.")) return true;
     try {
         return player.getGameMode() !== "Creative" || player.hasTag(TEST_TAG);
     } catch (e) {
@@ -489,6 +490,19 @@ export function signal(player, trigger, data = {}) {
         if (!matchesFilters(node, data)) continue;
 
         let amount = data.amount ?? 1;
+        if (node.type === "collect_point") {
+            // each registered point counts ONCE per player; the world object stays for everyone else
+            const q = session.state.a[questId];
+            const used = ((q.u ??= {})[node.id] ??= []);
+            if (used.includes(data.pointId)) {
+                flashActionBar(player, "§7Ya revisaste esto.", 30);
+                continue;
+            }
+            used.push(data.pointId);
+            markDirty(session);
+            if (node.item) giveItems(player, node.item);
+            try { player.playSound(node.sound ?? "random.orb", { volume: 0.6, pitch: 1.1 }); } catch (e) { /* ignore */ }
+        }
         if (node.type === "deliver") {
             const need = countOf(node);
             if (!consumeItems(player, node.target.type, need)) {
@@ -558,11 +572,12 @@ export function onJoin(player) {
         if (valid.length !== (q.d ?? []).length) { q.d = valid; changed = true; }
         if (q.v !== def.v) {
             // Edited quest: keep progress only if everything stored still exists (it does, we filtered). Else reset.
-            if (def.migrate === "reset") { q.d = []; q.c = {}; q.r = 0; }
+            if (def.migrate === "reset") { q.d = []; q.c = {}; q.u = {}; q.r = 0; }
             q.v = def.v;
             changed = true;
         }
         for (const id of Object.keys(q.c ?? {})) if (!idx.has(id)) { delete q.c[id]; changed = true; }
+        for (const id of Object.keys(q.u ?? {})) if (!idx.has(id)) { delete q.u[id]; changed = true; }
     }
     if (changed) { trackFallback(session); markDirty(session); saveSession(player, session); }
 
