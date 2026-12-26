@@ -10,6 +10,10 @@ import { getSession } from "./questState.js";
 import { signalCustom } from "./questTriggers.js";
 import { forceGiveItem } from "../utils/itemUtils.js";
 import { TEST_TAG, MAX_ACTIVE_QUESTS } from "./questConfig.js";
+import { listPoints, listPools, getPoint, removePoint } from "./world/pointRegistry.js";
+import { listWorldFlags, setWorldFlag } from "./world/worldState.js";
+import { getGates } from "./world/gates.js";
+import { hasFlag, setFlag } from "./questEngine.js";
 
 // =====================================================================
 // !quest COMMAND
@@ -138,6 +142,36 @@ function adminCommand(player, args) {
             player.addTag(TEST_TAG);
             return player.sendMessage("§7Modo de pruebas: §aON §7(el progreso cuenta en Creativo)");
         }
+        case "wand": {
+            forceGiveItem(player, new ItemStack("quests:wand", 1));
+            return player.sendMessage("§dRecibiste la Varita de Misiones. Úsala en el aire para elegir modo y grupo.");
+        }
+        case "points": {
+            const pool = (args[3] ?? "").toLowerCase();
+            if (!pool) {
+                const pools = [...listPools().entries()];
+                return player.sendMessage(pools.length ? `§6Grupos de puntos:\n${pools.map(([k, n]) => `§7- §f${k} §8(${n})`).join("\n")}` : "§7No hay puntos registrados.");
+            }
+            const pts = listPoints({ pool });
+            return player.sendMessage(`§6${pool}: ${pts.length}\n${pts.map(p => `§8${p.id} §7${p.m} §f${p.x},${p.y},${p.z}`).join("\n")}`);
+        }
+        case "point": {
+            const sub = (args[3] ?? "").toLowerCase(), id = args[4];
+            const p = id && getPoint(id);
+            if (!p) return player.sendMessage("§cUso: !quest admin point <remove|tp> <id>");
+            if (sub === "remove") return player.sendMessage(removePoint(id) ? "§aPunto quitado." : "§cNo se pudo quitar.");
+            if (sub === "tp") { player.teleport({ x: p.x + 0.5, y: p.y + 1, z: p.z + 0.5 }, { dimension: world.getDimension(p.d) }); return player.sendMessage(`§7Teletransportado a ${id}.`); }
+            return player.sendMessage("§cUso: !quest admin point <remove|tp> <id>");
+        }
+        case "wflag": {
+            const sub = (args[3] ?? "list").toLowerCase();
+            if (sub === "list") return player.sendMessage(`§6Banderas del mundo: §f${listWorldFlags().join(", ") || "-"}`);
+            if (!args[4]) return player.sendMessage("§cUso: !quest admin wflag <list|set|clear> [bandera]");
+            setWorldFlag(args[4], sub === "set");
+            return player.sendMessage(`§7Bandera '${args[4]}': ${sub === "set" ? "§aON" : "§cOFF"}`);
+        }
+        case "gates":
+            return player.sendMessage(`§6Barreras de zona (${getGates().length}):\n${getGates().map(g => `§8${g.id} §7requiere §f${(g.flags ?? [g.flag]).join("+")}`).join("\n")}`);
     }
 
     // The rest target an online player
@@ -146,6 +180,12 @@ function adminCommand(player, args) {
     const id = resolveQuestId(args[4]);
 
     switch (action) {
+        case "flag": {
+            if (!args[4]) return player.sendMessage("§cUso: !quest admin flag <jugador> <bandera> [off]");
+            const off = (args[5] ?? "").toLowerCase() === "off";
+            setFlag(target, args[4], !off);
+            return player.sendMessage(`§7Bandera '${args[4]}' de ${target.name}: ${off ? "§cOFF" : "§aON"}`);
+        }
         case "inspect": {
             const s = getSession(target);
             const done = getHistory(target).map(h => `${h.id}×${h.times}${h.fails ? `/✖${h.fails}` : ""}${h.skipped ? "/skip" : ""}`);

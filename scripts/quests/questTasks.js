@@ -8,6 +8,7 @@ import { TZ_OFFSET_HOURS } from "./questConfig.js";
 //   hold   : { item, none }                                item in the main hand ("with a specific item")
 //   area   : { x1,x2,z1,z2,y1?,y2? } | { x,y,z,radius }    where it happened
 //   dimension : "overworld" | [..]
+//   pool   : (collect_point / use_point) group of registered points. collect_point counts each point ONCE per player.
 // Un tipo de tarea solo dice a que senal escucha. Lo demas son filtros genericos.
 // =====================================================================
 
@@ -19,16 +20,21 @@ export const TASK_TYPES = {
     feed:            { trigger: "entity.interact", alias: "interact_entity", validate: n => (!n.hold || !n.hold.item) ? ["feed needs hold.item (the food)"] : [] },
     kill:            { trigger: "entity.kill" },
     hunt:            { trigger: "entity.kill", alias: "kill" },
-    talk:            { trigger: "npc.talk", validate: n => typeof n.npc !== "string" ? ["talk needs npc"] : [] },
+    talk:            { trigger: "npc.talk", validate: n => [...(typeof n.npc !== "string" ? ["talk needs npc"] : []), ...(n.lines !== undefined && !(Array.isArray(n.lines) && n.lines.every(l => typeof l === "string")) ? ["talk: 'lines' must be an array of strings"] : [])] },
     deliver:         { trigger: "npc.deliver", validate: n => [
         ...(typeof n.npc !== "string" ? ["deliver needs npc"] : []),
         ...(!n.target || !n.target.type ? ["deliver needs target.type (the item)"] : []),
     ] },
+    // Registered world points (questWand / pointRegistry). Nothing is consumed; credit is per player.
+    collect_point:   { trigger: "point.use", validate: n => [...pointPool(n), ...(n.item !== undefined && !Array.isArray(n.item) ? ["collect_point: 'item' must be an array [{v, c}]"] : [])] },
+    use_point:       { trigger: "point.use", validate: n => pointPool(n) },
     custom:          { trigger: "custom", validate: n => typeof n.name !== "string" ? ["custom needs name"] : [] },
     gather:          { poll: "gather", validate: n => (!n.target || !n.target.type) ? ["gather needs target.type (the item)"] : [] },
     explore:         { poll: "zone", validate: n => validateArea(n.area) },
     event:           { instant: true }, // completes by itself as soon as it becomes active
 };
+
+const pointPool = (n) => typeof n.pool !== "string" ? [`${n.type} needs 'pool' (the group of registered points)`] : [];
 
 export function validateArea(a) {
     if (!a || typeof a !== "object") return ["explore needs area"];
@@ -101,6 +107,7 @@ export function matchesFilters(node, data) {
     if (node.area && !inArea(node.area, data.location)) return false;
     if (node.type === "talk" || node.type === "deliver") { if (node.npc !== data.npc) return false; }
     if (node.type === "custom" && node.name !== data.name) return false;
+    if ((node.type === "collect_point" || node.type === "use_point") && !globMatch(node.pool, data.pool)) return false;
     return true;
 }
 

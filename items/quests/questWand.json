@@ -1,0 +1,21 @@
+{
+  "format_version": "1.21.80",
+  "minecraft:item": {
+    "description": {
+      "identifier": "quests:wand",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:max_stack_size": 1,
+      "minecraft:icon": "blaze_rod",
+      "minecraft:display_name": {
+        "value": "§dVarita de Misiones §7(admin)"
+      },
+      "minecraft:custom_components": [
+        "quests:wand"
+      ]
+    }
+  }
+}

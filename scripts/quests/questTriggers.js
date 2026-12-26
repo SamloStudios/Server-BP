@@ -1,7 +1,8 @@
 import { world, system, EquipmentSlot } from "@minecraft/server";
 import { signal, pollPlayer, onJoin } from "./questEngine.js";
 import { hasSession, getSession } from "./questState.js";
-import { POLL_GATHER_TICKS, POLL_ZONE_TICKS, JOIN_DELAY_TICKS } from "./questConfig.js";
+import { POLL_GATHER_TICKS, POLL_ZONE_TICKS, JOIN_DELAY_TICKS, TEST_TAG } from "./questConfig.js";
+import { getPointAt } from "./world/pointRegistry.js";
 
 // =====================================================================
 // TRIGGER SOURCES
@@ -45,8 +46,35 @@ world.afterEvents.playerPlaceBlock.subscribe(e => {
     });
 });
 
+// ---------- Registered world points (never consumed) ----------
+function signalPoint(player, point, held) {
+    signal(player, "point.use", {
+        pointId: point.id, pool: point.pool, location: { x: point.x, y: point.y, z: point.z },
+        dimension: point.d, held,
+    });
+}
+
+// "break" points: the block is NOT broken, breaking it gives credit instead (before event: we can cancel).
+// Admins break normally (to build / fix), unless they carry the test tag.
+world.beforeEvents.playerBreakBlock.subscribe(e => {
+    const point = getPointAt(e.block.location, e.block.dimension.id);
+    if (!point || point.m !== "break") return;
+    const player = e.player;
+    if (player.hasTag("admin") && !player.hasTag(TEST_TAG)) {
+        system.run(() => { try { player.sendMessage(`§eEse bloque es un punto registrado (§f${point.id}§e) y ahora está roto: quítalo con la varita o restáuralo.`); } catch (err) { /* left */ } });
+        return;
+    }
+    e.cancel = true;
+    const held = e.itemStack?.typeId;
+    system.run(() => {
+        try { signalPoint(player, point, held); } catch (err) { console.warn(`[Quests] point signal failed: ${err}`); }
+    });
+});
+
 world.afterEvents.playerInteractWithBlock.subscribe(e => {
     if (e.isFirstEvent === false) return; // the event repeats while the button is held
+    const point = getPointAt(e.block.location, e.block.dimension.id);
+    if (point && point.m === "use") signalPoint(e.player, point, (e.beforeItemStack ?? e.itemStack)?.typeId);
     signal(e.player, "block.interact", {
         type: e.block.typeId,
         location: e.block.location,

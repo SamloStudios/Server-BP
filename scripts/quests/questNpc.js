@@ -80,11 +80,14 @@ async function openOffer(player, def, npcName) {
 
 /** Default dialogue. Also counts as "talking" to the NPC for `talk` tasks. */
 export async function openNpcDialogue(player, npcId, npcName = npcId) {
+    // Lines of the `talk` task that is active for this NPC (shown first, before the task completes)
+    const talkLines = getSession(player).tasks.find(t => t.node.type === "talk" && t.node.npc === npcId)?.node.lines;
     signalNpcTalk(player, npcId); // may complete a `talk` task, which can unlock deliveries / turn-ins below
     const view = getNpcView(player, npcId);
 
     const body = [];
-    if (view.turnIns[0]) body.push(lines(view.turnIns[0].dialogue?.complete) ?? "¡Buen trabajo! Aquí tienes lo que te prometí.");
+    if (lines(talkLines)) body.push(lines(talkLines));
+    else if (view.turnIns[0]) body.push(lines(view.turnIns[0].dialogue?.complete) ?? "¡Buen trabajo! Aquí tienes lo que te prometí.");
     else if (view.deliveries[0]) body.push("§7¿Traes lo que te pedí?");
     else if (view.inProgress[0]) body.push(lines(view.inProgress[0].dialogue?.progress) ?? "§7¿Cómo va eso que te pedí?");
     else if (view.offers[0]) body.push("Tengo trabajo para alguien como tú.");
